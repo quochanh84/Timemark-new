@@ -46,12 +46,12 @@ final class Photos {
                 rotation, true);
     }
 
-    static void saveCopy(ContentResolver resolver, Uri input, int turns) throws IOException {
+    static Uri saveCopy(ContentResolver resolver, Uri input, int turns) throws IOException {
         Bitmap decoded = decode(resolver, input, EXPORT_EDGE).bitmap();
         try {
             Bitmap output = rotate(decoded, turns);
             try {
-                writeJpeg(resolver, output);
+                return writeJpeg(resolver, output);
             } finally {
                 if (output != decoded) {
                     output.recycle();
@@ -62,7 +62,7 @@ final class Photos {
         }
     }
 
-    private static void writeJpeg(ContentResolver resolver, Bitmap bitmap) throws IOException {
+    private static Uri writeJpeg(ContentResolver resolver, Bitmap bitmap) throws IOException {
         String date = new SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(new Date());
         ContentValues values = new ContentValues();
         values.put(MediaStore.Images.Media.DISPLAY_NAME, "Anh-da-chuan-bi-" + date + ".jpg");
@@ -85,6 +85,7 @@ final class Photos {
             if (resolver.update(destination, values, null, null) != 1) {
                 throw new IOException("MediaStore did not publish the copy");
             }
+            return destination;
         } catch (IOException | RuntimeException error) {
             try {
                 resolver.delete(destination, null, null);

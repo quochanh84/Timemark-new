@@ -16,3 +16,7 @@ for label, enabled in (("Chọn ảnh", "true"), ("Mở TimeMark", "true"),
     assert nodes[label].get("enabled") == enabled, (label, nodes[label].attrib)
 print("Launcher and 4 initial button states verified")
 PY
+adb install -r build/photo-prep-instrumentation.apk
+adb shell am instrument -w dev.timemark.tools.tests/dev.timemark.tools.PhotoPipelineTest \
+    | tee build/photo-pipeline.txt
+grep -qx 'PHOTO_PIPELINE_OK' <(tr -d '\r' < build/photo-pipeline.txt)

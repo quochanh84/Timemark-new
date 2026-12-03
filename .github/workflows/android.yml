@@ -26,7 +26,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: photo-prep-debug
-          path: build/TimeMark-Photo-Prep-1.0-debug.apk
+          path: |
+            build/TimeMark-Photo-Prep-1.0-debug.apk
+            build/photo-prep-instrumentation.apk
           if-no-files-found: error
   emulator:
     needs: build

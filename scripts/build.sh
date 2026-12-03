@@ -16,7 +16,7 @@ fi
 mkdir -p "$output"
 work=$(mktemp -d "$output/work.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
-mkdir -p "$work/classes" "$work/tests" "$work/dex"
+mkdir -p "$work/classes" "$work/tests" "$work/device-classes"
 "${jdk}javac" --release 17 -d "$work/tests" \
     "$app/java/dev/timemark/tools/PhotoGeometry.java" tests/PhotoGeometryTest.java
 "${jdk}java" -cp "$work/tests" dev.timemark.tools.PhotoGeometryTest
@@ -27,18 +27,34 @@ mkdir -p "$work/classes" "$work/tests" "$work/dex"
 "${jdk}javac" --release 17 -classpath "$platform" -d "$work/classes" \
     "$app"/java/dev/timemark/tools/*.java
 "${jdk}jar" --create --file "$work/classes.jar" -C "$work/classes" .
-"$tools/d8" --lib "$platform" --min-api 29 --output "$work/dex" "$work/classes.jar"
-python3 - "$work" <<'PY'
+"${jdk}javac" --release 17 -classpath "$platform:$work/classes.jar" \
+    -d "$work/device-classes" tests/device/PhotoPipelineTest.java
+"${jdk}jar" --create --file "$work/device.jar" -C "$work/device-classes" .
+"$tools/aapt2" link -I "$platform" --manifest tests/device/AndroidManifest.xml \
+    -o "$work/device-unsigned.apk"
+
+package_apk() {
+    local name=$1
+    shift
+    mkdir "$work/$name-dex"
+    "$tools/d8" --lib "$platform" --min-api 29 --output "$work/$name-dex" "$@"
+    python3 - "$work" "$name" <<'PYCODE'
 from pathlib import Path
 import sys
 from zipfile import ZipFile, ZIP_DEFLATED
 
 work = Path(sys.argv[1])
-with ZipFile(work / "unsigned.apk", "a", ZIP_DEFLATED) as apk:
-    for dex in sorted((work / "dex").glob("classes*.dex")):
+name = sys.argv[2]
+with ZipFile(work / f"{name}-unsigned.apk", "a", ZIP_DEFLATED) as apk:
+    for dex in sorted((work / f"{name}-dex").glob("classes*.dex")):
         apk.write(dex, dex.name)
-PY
-"$tools/zipalign" -f 4 "$work/unsigned.apk" "$work/aligned.apk"
+PYCODE
+    "$tools/zipalign" -f 4 "$work/$name-unsigned.apk" "$work/$name-aligned.apk"
+}
+
+mv -- "$work/unsigned.apk" "$work/app-unsigned.apk"
+package_apk app "$work/classes.jar"
+package_apk device --classpath "$work/classes.jar" "$work/device.jar"
 
 keystore="${PHOTO_PREP_TEST_KEYSTORE:-$output/photo-prep-test.keystore}"
 if [[ ! -f "$keystore" ]]; then
@@ -46,9 +62,16 @@ if [[ ! -f "$keystore" ]]; then
         -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
         -dname 'CN=Photo Prep Test'
 fi
-"$tools/apksigner" sign --ks "$keystore" --ks-key-alias androiddebugkey \
-    --ks-pass pass:android --key-pass pass:android --v4-signing-enabled false \
-    --out "$work/TimeMark-Photo-Prep-1.0-debug.apk" "$work/aligned.apk"
-"$tools/zipalign" -c 4 "$work/TimeMark-Photo-Prep-1.0-debug.apk"
-"$tools/apksigner" verify --verbose "$work/TimeMark-Photo-Prep-1.0-debug.apk"
-mv -- "$work/TimeMark-Photo-Prep-1.0-debug.apk" "$output/"
+sign_apk() {
+    local name=$1
+    local filename=$2
+    "$tools/apksigner" sign --ks "$keystore" --ks-key-alias androiddebugkey \
+        --ks-pass pass:android --key-pass pass:android --v4-signing-enabled false \
+        --out "$work/$filename" "$work/$name-aligned.apk"
+    "$tools/zipalign" -c 4 "$work/$filename"
+    "$tools/apksigner" verify --verbose "$work/$filename"
+}
+
+sign_apk app TimeMark-Photo-Prep-1.0-debug.apk
+sign_apk device photo-prep-instrumentation.apk
+mv -- "$work/TimeMark-Photo-Prep-1.0-debug.apk" "$work/photo-prep-instrumentation.apk" "$output/"

@@ -18,7 +18,7 @@ bash scripts/build.sh
 
 Script chạy 9 ca kiểm thử hình học, build, ký thử nghiệm, rồi xác minh căn chỉnh và chữ ký. Kết quả nằm tại `build/TimeMark-Photo-Prep-1.0-debug.apk`. Để dùng lại khóa thử nghiệm ở máy khác, chỉ định keystore tương ứng bằng `PHOTO_PREP_TEST_KEYSTORE`. Giữ keystore ngoài Git.
 
-GitHub Actions build APK và có job emulator API 29, 31, 36 để kiểm tra khởi động và trạng thái các nút trước khi chọn ảnh. Khi có thiết bị hoặc emulator đã kết nối qua adb, có thể chạy `bash scripts/smoke.sh`.
+GitHub Actions build APK và có job emulator API 29, 31, 36 để kiểm tra khởi động, trạng thái nút và luồng xử lý ảnh bằng ImageDecoder và MediaStore. Bài kiểm tra tạo ảnh JPEG 4:3, xác minh chiều xoay và kích thước bản sao, rồi so SHA-256 để xác nhận ảnh gốc giữ nguyên. Khi có thiết bị hoặc emulator đã kết nối qua adb, có thể chạy `bash scripts/smoke.sh`.
 
 ## Phạm vi tích hợp
 
